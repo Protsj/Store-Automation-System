@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "StoreAutomatization": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:29296;http://localhost:29297"
+    }
+  }
+}
