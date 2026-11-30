@@ -1,22 +1,29 @@
-StoreAutomatization
-A full-stack retail store automation system featuring a Point of Sale (POS) cashier workspace, warehouse inventory management, sales analytics, and structured real-time audit logging. Built with ASP.NET Core (.NET 10), PostgreSQL 17, Vanilla HTML/CSS/JavaScript, and Docker.
+# StoreAutomatization
+
+A full-stack retail store automation system featuring a Point of Sale (POS) cashier workspace, warehouse inventory management, sales analytics, and structured real-time audit logging. Built with **ASP.NET Core (.NET 10)**, **PostgreSQL 17**, **Vanilla HTML/CSS/JavaScript**, and **Docker**.
+
 ---
-Features
-Role-Based Access Control (Cookie Authentication)
-Cashier (`cashier` / `cashier123`):
-Browse and filter the product catalog by category, stock status, composition, or ID.
-Inspect detailed product specifications (ingredients, calories per 100 g, storage conditions).
-Open multiple concurrent customer receipts bound to a specific store branch and customer.
-Scan items, adjust line quantities, process cash payments with automatic change calculation, or cancel open receipts with automatic stock restoration.
-Register new customers directly from the POS screen (with quick search by phone digits or name) and print/preview fiscal receipts.
-Administrator (`admin` / `admin123`):
-Full CRUD management for products (including full metadata editing), categories, store branches, and registered customers.
-Warehouse restocking, pricing updates, and bulk cleanup safeguards.
-On-demand test dataset seeding (`MockData`) into an empty catalog.
-Network-wide receipt history, revenue KPIs (total revenue, paid receipts count, average check, canceled receipts), and filtering by branch/status.
-Live in-memory Serilog console viewer with `.txt` log export.
+
+## Features
+
+### Role-Based Access Control (Cookie Authentication)
+- **Cashier (`cashier` / `cashier123`)**:
+  - Browse and filter the product catalog by category, stock status, composition, or ID.
+  - Inspect detailed product specifications (ingredients, calories per 100 g, storage conditions).
+  - Open multiple concurrent customer receipts bound to a specific store branch and customer.
+  - Scan items, adjust line quantities, process cash payments with automatic change calculation, or cancel open receipts with automatic stock restoration.
+  - Register new customers directly from the POS screen (with quick search by phone digits or name) and print/preview fiscal receipts.
+- **Administrator (`admin` / `admin123`)**:
+  - Full CRUD management for products (including full metadata editing), categories, store branches, and registered customers.
+  - Warehouse restocking, pricing updates, and bulk cleanup safeguards.
+  - On-demand test dataset seeding (`MockData`) into an empty catalog.
+  - Network-wide receipt history, revenue KPIs (total revenue, paid receipts count, average check, canceled receipts), and filtering by branch/status.
+  - Live in-memory **Serilog** console viewer with `.txt` log export.
+
 ---
-Architecture & Project Structure
+
+## Architecture & Project Structure
+
 ```text
 StoreAutomatization/
 ├── Controllers/
@@ -59,44 +66,53 @@ StoreAutomatization/
 ├── Program.cs                     # Application entry point & DI/middleware pipeline
 └── StoreAutomatization.csproj     # Project dependencies (Npgsql, Serilog)
 ```
+
 ---
-Database Schema
-The PostgreSQL schema (`db/init.sql`) follows Third Normal Form (3NF) with referential integrity and check constraints:
-`categories` — product catalog categories.
-`shops` — retail store branches.
-`customers` — registered buyers.
-`products` — warehouse items (`count >= 0`, `price >= 0`) linked to `categories`.
-`product_infos` — 1-to-1 extended nutritional and storage details (`ON DELETE CASCADE`).
-`receipts` — receipt headers linking `customers` and `shops` with status tracking.
-`receipt_items` — line items linking `receipts` (`ON DELETE CASCADE`) and `products` (`count > 0`).
+
+## Database Schema
+
+The PostgreSQL schema (`db/init.sql`) follows **Third Normal Form (3NF)** with referential integrity and check constraints:
+- `categories` — product catalog categories.
+- `shops` — retail store branches.
+- `customers` — registered buyers.
+- `products` — warehouse items (`count >= 0`, `price >= 0`) linked to `categories`.
+- `product_infos` — 1-to-1 extended nutritional and storage details (`ON DELETE CASCADE`).
+- `receipts` — receipt headers linking `customers` and `shops` with status tracking.
+- `receipt_items` — line items linking `receipts` (`ON DELETE CASCADE`) and `products` (`count > 0`).
+
 ---
-Getting Started
-Prerequisites
-Docker Desktop (with Docker Compose)
-(Optional for local non-Docker run) .NET 10 SDK and PostgreSQL 17
-Run with Docker Compose (Recommended)
-Clone the repository and navigate to the project root:
-```bash
+
+## Getting Started
+
+### Prerequisites
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (with Docker Compose)
+- *(Optional for local non-Docker run)* [.NET 10 SDK](https://dotnet.microsoft.com/) and PostgreSQL 17
+
+### Run with Docker Compose (Recommended)
+
+1. Clone the repository and navigate to the project root:
+   ```bash
    git clone https://github.com/Protsj/StoreAutomatization.git
    cd StoreAutomatization
    ```
-Build and start the containers in detached mode:
-```bash
+2. Build and start the containers in detached mode:
+   ```bash
    docker compose up --build -d
    ```
-Open your browser at:
-```text
+3. Open your browser at:
+   ```text
    http://localhost:8080
    ```
-Sign in using the built-in test accounts:
-Cashier: `cashier` / `cashier123`
-Administrator: `admin` / `admin123` (use the "Тестові дані" button in the warehouse tab to populate sample data).
-Stop & Reset
-Stop containers while preserving PostgreSQL volume data:
-```bash
+4. Sign in using the built-in test accounts:
+   - **Cashier**: `cashier` / `cashier123`
+   - **Administrator**: `admin` / `admin123` *(use the **"Тестові дані"** button in the warehouse tab to populate sample data)*.
+
+### Stop & Reset
+- Stop containers while preserving PostgreSQL volume data:
+  ```bash
   docker compose down
   ```
-Stop containers and wipe the database volume completely:
-```bash
+- Stop containers and wipe the database volume completely:
+  ```bash
   docker compose down -v
   ```
