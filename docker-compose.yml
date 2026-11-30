@@ -1,0 +1,38 @@
+services:
+  # PostgreSQL 17 database with persistent volume and automatic schema initialization
+  postgres:
+    image: postgres:17-alpine
+    container_name: store-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: store_db
+      POSTGRES_USER: store_user
+      POSTGRES_PASSWORD: store_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - store_pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U store_user -d store_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ASP.NET Core Web API & static frontend container
+  store-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: store-app
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=store_db;Username=store_user;Password=store_password"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  store_pgdata:
