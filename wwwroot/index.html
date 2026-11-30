@@ -1,0 +1,445 @@
+﻿<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StoreAutomatization — POS & Admin</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- ========================================== -->
+    <!-- AUTHENTICATION / LOGIN SCREEN              -->
+    <!-- ========================================== -->
+    <div id="loginOverlay" class="login-screen">
+        <div class="login-card">
+            <div class="login-logo">SA</div>
+            <h2>StoreAutomatization</h2>
+            <p class="subtitle">Система автоматизації каси та складського обліку</p>
+            <form id="loginForm">
+                <label>Логін</label>
+                <input type="text" id="loginUser" placeholder="Введіть логін" required>
+                <label>Пароль</label>
+                <input type="password" id="loginPass" placeholder="Введіть пароль" required>
+                <div id="loginError" class="error-msg hidden"></div>
+                <button type="submit" class="btn btn-primary full-width">Увійти в систему</button>
+            </form>
+            <div class="quick-login">
+                <span>Швидкий вхід для тестування:</span>
+                <div>
+                    <button type="button" class="btn btn-outline" onclick="quickLogin('cashier', 'cashier123')">Касир</button>
+                    <button type="button" class="btn btn-outline" onclick="quickLogin('admin', 'admin123')">Адміністратор</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TOP HEADER & PROFILE DROPDOWN MENU         -->
+    <!-- ========================================== -->
+    <header id="mainHeader" class="topbar hidden">
+        <div class="brand">
+            <span class="brand-mark">SA</span>
+            <strong>StoreAutomatization</strong>
+        </div>
+        <div class="profile-wrapper">
+            <button id="profileTrigger" class="profile-btn" onclick="toggleProfileMenu(event)" title="Профіль користувача">
+                <span id="headerAvatar" class="avatar">U</span>
+            </button>
+            <div id="profileDropdown" class="dropdown-menu hidden">
+                <div class="dropdown-header">
+                    <span id="dropdownAvatar" class="avatar">U</span>
+                    <div>
+                        <div id="dropdownUsername" class="dropdown-name">user</div>
+                        <div id="dropdownRole" class="dropdown-role">Роль</div>
+                    </div>
+                </div>
+                <div class="dropdown-divider"></div>
+                <button id="menuOpenConsole" class="dropdown-item hidden" onclick="openConsoleModal()">Відкрити консоль</button>
+                <button id="menuExportLogs" class="dropdown-item" onclick="downloadLogsTxt()">Завантажити логи (.txt)</button>
+                <button class="dropdown-item" onclick="openSettingsPlaceholder()">Налаштування</button>
+                <div class="dropdown-divider"></div>
+                <button class="dropdown-item text-danger" onclick="askLogoutConfirm()">Вийти з акаунту</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- TOAST / SPEECH BUBBLE NOTIFICATION         -->
+    <!-- ========================================== -->
+    <div id="speechBubble" class="speech-bubble hidden"></div>
+
+    <!-- ========================================== -->
+    <!-- MAIN WORKSPACE CONTAINER                   -->
+    <!-- ========================================== -->
+    <main id="mainContent" class="container hidden">
+        <div class="workspace-nav">
+            <nav id="navTabs" class="segmented-tabs"></nav>
+        </div>
+
+        <!-- TAB 1: CASHIER POINT OF SALE (POS) -->
+        <section id="tab-pos" class="tab-content hidden">
+            <div class="pos-grid">
+                <!-- Left Column: Product Catalog & Filters -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>Каталог товарів</h3>
+                        <span id="posResultsCount" class="muted-count"></span>
+                    </div>
+                    <div class="filter-bar">
+                        <input type="text" id="posSearch" placeholder="Пошук за назвою, складом або ID..." oninput="renderPosProducts()">
+                        <select id="posCategoryFilter" onchange="renderPosProducts()"></select>
+                        <select id="posStockFilter" onchange="renderPosProducts()">
+                            <option value="all">Усі товари</option>
+                            <option value="in">В наявності</option>
+                            <option value="low">Закінчуються (&lt; 15)</option>
+                            <option value="out">Немає в наявності</option>
+                        </select>
+                        <select id="posSortFilter" onchange="renderPosProducts()">
+                            <option value="id-asc">Сортування: за ID</option>
+                            <option value="name-asc">Назва (А–Я)</option>
+                            <option value="price-asc">Ціна: від дешевших</option>
+                            <option value="price-desc">Ціна: від дорожчих</option>
+                            <option value="stock-desc">Залишок: більше спочатку</option>
+                        </select>
+                    </div>
+                    <div id="posProductGrid" class="product-grid"></div>
+                </div>
+
+                <!-- Right Column: Active Receipt & Checkout -->
+                <div class="panel receipt-panel">
+                    <div class="panel-header">
+                        <h3>Поточний чек</h3>
+                        <select id="openReceiptsSelect" onchange="selectReceipt(this.value)"></select>
+                    </div>
+
+                    <div class="new-receipt-box">
+                        <select id="shopSelect" title="Магазин" onchange="saveSelectedShop()"></select>
+                        <div class="customer-picker">
+                            <input type="text" id="customerQuickSearch" placeholder="Пошук клієнта (тел. або ім'я)..." oninput="filterCustomersSelect()">
+                            <select id="customerSelect" title="Покупець"></select>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" onclick="openNewCustomerModal()">Новий клієнт</button>
+                        <button id="btnOpenNewReceipt" class="btn btn-primary btn-sm" onclick="openNewReceipt(this)">Новий чек</button>
+                    </div>
+
+                    <div id="activeReceiptArea" class="active-receipt">
+                        <p class="muted">Оберіть відкритий чек або створіть новий, щоб почати сканування.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: ADMIN INVENTORY & CATEGORIES -->
+        <section id="tab-admin-products" class="tab-content hidden">
+            <div class="admin-grid">
+                <!-- Left Column: Warehouse Stock Table -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>Складський облік</h3>
+                        <div class="filters">
+                            <button id="seedDataBtn" class="btn btn-secondary btn-sm" onclick="loadTestData(this)">Тестові дані</button>
+                            <button class="btn btn-outline btn-sm" onclick="resetAdminFilters()">Скинути фільтри</button>
+                            <button id="btnDeleteAllProducts" class="btn btn-danger btn-sm" onclick="askDeleteAllProducts(this)">Видалити всі товари</button>
+                        </div>
+                    </div>
+                    <div class="filter-bar">
+                        <input type="text" id="adminSearch" placeholder="Пошук за назвою або ID..." oninput="renderAdminProducts()">
+                        <select id="adminCategoryFilter" onchange="renderAdminProducts()"></select>
+                        <select id="adminStockFilter" onchange="renderAdminProducts()">
+                            <option value="all">Усі залишки</option>
+                            <option value="ok">Достатньо (&ge; 15)</option>
+                            <option value="low">Мало (1–14 шт.)</option>
+                            <option value="out">Нульовий залишок</option>
+                        </select>
+                        <select id="adminSortFilter" onchange="renderAdminProducts()">
+                            <option value="id-asc">За ID</option>
+                            <option value="name-asc">За назвою (А–Я)</option>
+                            <option value="price-asc">Ціна: зростання</option>
+                            <option value="price-desc">Ціна: спадання</option>
+                            <option value="stock-asc">Залишок: менше спочатку</option>
+                            <option value="stock-desc">Залишок: більше спочатку</option>
+                        </select>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Назва</th>
+                                    <th>Категорія</th>
+                                    <th>Ціна</th>
+                                    <th>Залишок</th>
+                                    <th>Дії</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminProductsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Right Column: Create Product & Manage Categories -->
+                <div class="panel">
+                    <h3>Новий товар</h3>
+                    <form id="addProductForm" class="stack-form">
+                        <input type="text" id="prodName" placeholder="Назва товару" required>
+                        <select id="prodCategory" required></select>
+                        <div class="row-2">
+                            <input type="number" id="prodCount" placeholder="Кількість (шт.)" min="1" required>
+                            <input type="number" id="prodPrice" placeholder="Ціна (грн)" step="0.01" min="0.01" required>
+                        </div>
+                        <input type="text" id="prodComp" placeholder="Склад продукту">
+                        <div class="row-2">
+                            <input type="number" id="prodCal" placeholder="Калорійність (ккал)" min="0">
+                            <input type="text" id="prodStorage" placeholder="Умови зберігання">
+                        </div>
+                        <button type="submit" id="btnSubmitProduct" class="btn btn-primary">Додати в каталог</button>
+                    </form>
+
+                    <hr class="divider">
+                    <div class="panel-header" style="margin-bottom: 10px;">
+                        <h3>Керування категоріями</h3>
+                        <button id="btnDeleteAllCategories" class="btn btn-danger btn-sm" onclick="askDeleteAllCategories(this)">Видалити всі категорії</button>
+                    </div>
+                    <form id="addCategoryForm" class="row-form">
+                        <input type="text" id="catName" placeholder="Назва нової категорії" required>
+                        <button type="submit" id="btnSubmitCategory" class="btn btn-secondary">Створити</button>
+                    </form>
+                    <div id="adminCategoriesList" class="category-chips"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: ADMIN RECEIPTS HISTORY & ANALYTICS -->
+        <section id="tab-admin-receipts" class="tab-content hidden">
+            <div id="analyticsCards" class="stats-row"></div>
+            <div class="panel">
+                <div class="panel-header">
+                    <h3>Історія всіх чеків мережі</h3>
+                    <div class="filters" style="align-items: center;">
+                        <span id="receiptsResultsCount" class="muted-count"></span>
+                        <button id="btnDeleteAllReceipts" class="btn btn-danger btn-sm" onclick="askDeleteAllReceipts(this)">Видалити всі чеки</button>
+                    </div>
+                </div>
+                <div class="filter-bar">
+                    <input type="text" id="receiptSearch" placeholder="Пошук за № чека, покупцем або товаром..." oninput="renderAdminReceipts()">
+                    <select id="receiptShopFilter" onchange="renderAdminReceipts()"></select>
+                    <select id="receiptStatusFilter" onchange="renderAdminReceipts()">
+                        <option value="all">Усі статуси</option>
+                        <option value="2">Оплачено</option>
+                        <option value="1">Відкритий</option>
+                        <option value="3">Скасовано</option>
+                    </select>
+                    <select id="receiptSortFilter" onchange="renderAdminReceipts()">
+                        <option value="date-desc">Спочатку новіші</option>
+                        <option value="date-asc">Спочатку старіші</option>
+                        <option value="sum-desc">Сума: від більшої</option>
+                        <option value="sum-asc">Сума: від меншої</option>
+                    </select>
+                </div>
+                <div id="adminReceiptsList" class="receipts-history"></div>
+            </div>
+        </section>
+
+        <!-- TAB 4: ADMIN SHOPS & CUSTOMERS -->
+        <section id="tab-admin-entities" class="tab-content hidden">
+            <div class="entities-grid">
+                <!-- Shops Management -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>Магазини мережі</h3>
+                        <button id="btnDeleteAllShops" class="btn btn-danger btn-sm" onclick="askDeleteAllShops(this)">Видалити всі магазини</button>
+                    </div>
+                    <form id="addShopForm" class="row-form" style="margin-bottom: 14px;">
+                        <input type="text" id="newShopName" placeholder="Назва магазину" required>
+                        <input type="text" id="newShopAddress" placeholder="Адреса" required>
+                        <button type="submit" id="btnSubmitShop" class="btn btn-primary btn-sm">Додати</button>
+                    </form>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Назва</th>
+                                    <th>Адреса</th>
+                                    <th>Чеки</th>
+                                    <th>Дії</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminShopsTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Customers Management -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>База покупців</h3>
+                        <button id="btnDeleteAllCustomers" class="btn btn-danger btn-sm" onclick="askDeleteAllCustomers(this)">Видалити всіх покупців</button>
+                    </div>
+                    <form id="adminAddCustomerForm" class="row-form" style="margin-bottom: 14px;">
+                        <input type="text" id="adminCustName" placeholder="Ім'я та прізвище" required>
+                        <input type="text" id="adminCustPhone" placeholder="+380..." required>
+                        <button type="submit" id="btnSubmitAdminCust" class="btn btn-primary btn-sm">Додати</button>
+                    </form>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Покупець</th>
+                                    <th>Телефон</th>
+                                    <th>Чеки</th>
+                                    <th>Дії</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminCustomersTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MODAL DIALOGS                              -->
+    <!-- ========================================== -->
+    <!-- Universal Confirmation Dialog -->
+    <div id="confirmModal" class="overlay hidden" onclick="if(event.target===this) closeConfirmModal()">
+        <div class="confirm-card">
+            <p id="confirmMessage" class="confirm-text"></p>
+            <div class="confirm-actions">
+                <button type="button" id="confirmCancelBtn" class="btn btn-outline" onclick="closeConfirmModal()">Скасувати</button>
+                <button type="button" id="confirmOkBtn" class="btn btn-danger">Підтвердити</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Full Product & Stock Editor Modal (Admin) -->
+    <div id="stockModal" class="overlay hidden" onclick="if(event.target===this) closeStockModal()">
+        <div class="modal-card modal-card-wide">
+            <h3 id="stockModalTitle">Редагування товару</h3>
+            <p id="stockModalSubtitle" class="subtitle"></p>
+            <form id="stockModalForm" class="stack-form">
+                <input type="hidden" id="editProductId">
+                <div>
+                    <label>Назва товару</label>
+                    <input type="text" id="editProdName" required>
+                </div>
+                <div>
+                    <label>Категорія</label>
+                    <select id="editProdCategory" required></select>
+                </div>
+                <div class="row-2">
+                    <div>
+                        <label>Додати на склад (шт.)</label>
+                        <input type="number" id="editAddedCount" value="0" min="0" required>
+                    </div>
+                    <div>
+                        <label>Актуальна ціна (грн)</label>
+                        <input type="number" id="editNewPrice" step="0.01" min="0.01" required>
+                    </div>
+                </div>
+                <div>
+                    <label>Склад продукту</label>
+                    <input type="text" id="editProdComp" placeholder="Склад продукту">
+                </div>
+                <div class="row-2">
+                    <div>
+                        <label>Калорійність (ккал)</label>
+                        <input type="number" id="editProdCal" min="0" placeholder="0">
+                    </div>
+                    <div>
+                        <label>Умови зберігання</label>
+                        <input type="text" id="editProdStorage" placeholder="Температурний режим">
+                    </div>
+                </div>
+                <div class="row-2" style="margin-top: 10px;">
+                    <button type="button" class="btn btn-outline" onclick="closeStockModal()">Скасувати</button>
+                    <button type="submit" id="btnSaveStock" class="btn btn-primary">Зберегти зміни</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- System Log Console Modal (Admin) -->
+    <div id="consoleModal" class="overlay hidden" onclick="if(event.target===this) closeConsoleModal()">
+        <div class="console-modal-card">
+            <div class="console-modal-header">
+                <strong>Системна консоль логів (Serilog)</strong>
+                <div class="filters">
+                    <button class="btn btn-outline btn-sm" onclick="downloadLogsTxt()">Завантажити .txt</button>
+                    <button class="btn btn-outline btn-sm" onclick="clearLogs()">Очистити</button>
+                    <button class="btn btn-danger btn-sm" onclick="closeConsoleModal()">Закрити</button>
+                </div>
+            </div>
+            <div id="consoleOutput" class="console-body"></div>
+        </div>
+    </div>
+
+    <!-- Printable Fiscal Receipt Modal -->
+    <div id="fiscalModal" class="overlay hidden" onclick="if(event.target===this) closeFiscalModal()">
+        <div class="fiscal-wrapper">
+            <div class="fiscal-top-actions">
+                <button type="button" class="fiscal-icon-btn" onclick="window.print()" title="Друкувати чек" aria-label="Друк">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                        <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                        <rect x="6" y="14" width="12" height="8"></rect>
+                    </svg>
+                </button>
+                <button type="button" class="fiscal-icon-btn fiscal-close-btn" onclick="closeFiscalModal()" title="Закрити" aria-label="Закрити">
+                    &times;
+                </button>
+            </div>
+            <div class="paper-receipt" id="fiscalReceiptContent"></div>
+        </div>
+    </div>
+
+    <!-- Quick Customer Registration Modal (POS) -->
+    <div id="customerModal" class="overlay hidden" onclick="if(event.target===this) closeCustomerModal()">
+        <div class="modal-card">
+            <h3>Новий покупець</h3>
+            <form id="addCustomerForm" class="stack-form">
+                <input type="text" id="custName" placeholder="Ім'я та прізвище" required>
+                <input type="text" id="custPhone" placeholder="+380..." required>
+                <div class="row-2">
+                    <button type="button" class="btn btn-outline" onclick="closeCustomerModal()">Скасувати</button>
+                    <button type="submit" id="btnSaveQuickCust" class="btn btn-primary">Зберегти</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Detailed Product Info Modal (POS) -->
+    <div id="productInfoModal" class="overlay hidden" onclick="if(event.target===this) closeProductInfoModal()">
+        <div class="modal-card modal-card-wide">
+            <div class="info-modal-top">
+                <span id="infoModalCategory" class="cat-badge">Категорія</span>
+                <span id="infoModalStock" class="stock-badge">Залишок</span>
+            </div>
+            <h3 id="infoModalTitle" style="margin-top: 8px;">Назва товару</h3>
+            <div id="infoModalPrice" class="info-modal-price">0.00 грн</div>
+            <div class="info-specs">
+                <div class="spec-row">
+                    <span class="spec-label">Склад продукту:</span>
+                    <span id="infoModalComp" class="spec-val">-</span>
+                </div>
+                <div class="spec-row">
+                    <span class="spec-label">Енергетична цінність:</span>
+                    <span id="infoModalCal" class="spec-val">-</span>
+                </div>
+                <div class="spec-row">
+                    <span class="spec-label">Умови зберігання:</span>
+                    <span id="infoModalStorage" class="spec-val">-</span>
+                </div>
+            </div>
+            <div class="row-2" style="margin-top: 16px;">
+                <button type="button" class="btn btn-outline" onclick="closeProductInfoModal()">Закрити</button>
+                <button type="button" id="infoModalAddBtn" class="btn btn-primary">Додати в чек</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
