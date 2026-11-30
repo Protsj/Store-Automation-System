@@ -2,10 +2,18 @@
 
 using StoreAutomatization.Infrastructure.Logging;
 
+/// <summary>
+/// Manages local role state and credential verification helper methods.
+/// </summary>
 public static class SecurityManager
 {
     public static UserRole CurrentRole { get; private set; } = UserRole.None;
 
+    /////////////////////////////////////////////////////////////////////////////////
+
+    /// <summary>
+    /// Validates username/password credentials and assigns the matching UserRole.
+    /// </summary>
     public static bool Authenticate(string username, string password)
     {
         if (username == "admin" && password == "admin123")
@@ -27,6 +35,11 @@ public static class SecurityManager
         return false;
     }
 
+    /////////////////////////////////////////////////////////////////////////////////
+
+    /// <summary>
+    /// Resets the current security context role to None.
+    /// </summary>
     public static void Logout()
     {
         CurrentRole = UserRole.None;
