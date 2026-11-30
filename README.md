@@ -1,86 +1,118 @@
-# StoreAutomatization — Система автоматизації роботи магазину
-
-Консольний застосунок на **C# (.NET 10)** для автоматизації касових операцій, складського обліку та контролю доступу персоналу магазину. Проєкт розроблено за принципами багаторівневої архітектури (*Layers*), об'єктно-орієнтованого проєктування та UML-моделювання.
-
+StoreAutomatization
+A full-stack retail store automation system featuring a Point of Sale (POS) cashier workspace, warehouse inventory management, sales analytics, and structured real-time audit logging. Built with ASP.NET Core (.NET 10), PostgreSQL 17, Vanilla HTML/CSS/JavaScript, and Docker.
 ---
 
-## Основний функціонал
-
-* **Рольова модель доступу (RBAC):** розмежування прав між ролями `Guest`, `Cashier` (відкриття, наповнення, оплата та скасування чеків) та `Admin` (додавання нових товарів, перегляд детальної звітності).
-* **Життєвий цикл чека (State Machine):** суворий контроль переходів між станами `Open` $\rightarrow$ `Paid` та `Open` $\rightarrow$ `Canceled` із блокуванням повторної оплати, зміни закритих чеків або оплати порожнього чека.
-* **Складський облік:** автоматичне резервування та списання товарів при скануванні в чек, перевірка залишків на складі та **автоматичне повернення товарів на баланс** при скасуванні непорожнього чека.
-* **Фінансові розрахунки:** підрахунок загальної суми чека (`GetTotal()`), перевірка достатності внесеної готівки та розрахунок решти.
-* **Журналювання подій:** наскрізне логування всіх дій користувачів, помилок валідації та винятків за допомогою **Serilog**.
-
+Features
+Role-Based Access Control (Cookie Authentication)
+Cashier (`cashier` / `cashier123`):
+Browse and filter the product catalog by category, stock status, composition, or ID.
+Inspect detailed product specifications (ingredients, calories per 100 g, storage conditions).
+Open multiple concurrent customer receipts bound to a specific store branch and customer.
+Scan items, adjust line quantities, process cash payments with automatic change calculation, or cancel open receipts with automatic stock restoration.
+Register new customers directly from the POS screen (with quick search by phone digits or name) and print/preview fiscal receipts.
+Administrator (`admin` / `admin123`):
+Full CRUD management for products (including full metadata editing), categories, store branches, and registered customers.
+Warehouse restocking, pricing updates, and bulk cleanup safeguards.
+On-demand test dataset seeding (`MockData`) into an empty catalog.
+Network-wide receipt history, revenue KPIs (total revenue, paid receipts count, average check, canceled receipts), and filtering by branch/status.
+Live in-memory Serilog console viewer with `.txt` log export.
 ---
 
-## Архітектура та структура проєкту
-
-Проєкт побудовано за шаблоном **Layers** із дотриманням принципу **Model-View Separation** та інверсії залежностей (**Dependency Inversion**):
+Architecture \& Project Structure
 
 ```text
 StoreAutomatization/
-├── UI/                         # Рівень представлення (Presentation Layer)
-│   └── StoreConsoleUI.cs       # Сценарії взаємодії з користувачем (працює через IStoreService)
-├── Services/                   # Бізнес-рівень (Business Logic Layer)
-│   ├── IStoreService.cs        # Контракт бізнес-операцій
-│   └── StoreService.cs         # Реалізація бізнес-логіки, валідацій та RBAC
-├── Repositories/               # Рівень доступу до даних (Data Access Layer)
-│   ├── IStoreRepository.cs     # Контракт сховища даних
-│   └── StoreRepository.cs      # Реалізація in-memory сховища
-├── Data/                       # Ініціалізація даних
-│   └── MockData.cs             # Початкове наповнення каталогу категорій, товарів та чеків
-├── Models/                     # Доменна модель (Domain Model)
-│   ├── BaseEntity.cs           # Абстрактний базовий клас сутностей (id)
-│   ├── Category.cs             # Категорія товарів
-│   ├── Product.cs              # Товар (складський залишок, ціна, характеристики)
-│   ├── ProductInfo.cs          # Детальна інформація про товар (композиція)
-│   ├── Receipt.cs              # Фіскальний чек та автомат станів
-│   ├── ReceiptItem.cs          # Позиція в чеку (композиція)
-│   └── ReceiptState.cs         # Перелік станів чека (Open, Paid, Canceled)
-├── Infrastructure/             # Наскрізна функціональність (Cross-Cutting Concerns)
-│   ├── Security/
-│   │   ├── SecurityManager.cs  # Аутентифікація та керування поточною роллю
-│   │   └── UserRole.cs         # Перелік ролей користувачів
-│   └── Logging/
-│       └── Logger.cs           # Обгортка над Serilog для консольного логування
-├── Program.cs                  # Точка входу (Composition Root)
-└── StoreAutomatization.csproj  # Конфігурація проєкту та залежностей NuGet
+├── Controllers/
+│   └── ApiControllers.cs          # REST API \& Cookie Auth endpoints (/api/auth, /api/\*)
+├── Data/
+│   └── MockData.cs                # Initial sample dataset seeder (categories, products, receipts)
+├── Infrastructure/
+│   ├── Logging/
+│   │   ├── InMemoryLogSink.cs     # Thread-safe circular Serilog sink for the web console
+│   │   └── Logger.cs              # Serilog configuration (console \& Docker JSON output)
+│   └── Security/
+│       ├── SecurityManager.cs     # Credential verification helper
+│       └── UserRole.cs            # Role definitions (None, Cashier, Admin)
+├── Models/
+│   ├── BaseEntity.cs              # Abstract base entity with primary key ID
+│   ├── Category.cs                # Product category model
+│   ├── Customer.cs                # Registered customer model
+│   ├── Product.cs                 # Product model with stock \& price
+│   ├── ProductInfo.cs             # 1-to-1 nutritional \& storage metadata
+│   ├── Receipt.cs                 # Fiscal receipt aggregate with lifecycle transitions
+│   ├── ReceiptItem.cs             # Receipt line item snapshot
+│   ├── ReceiptState.cs            # Enum: Open (1), Paid (2), Canceled (3)
+│   └── Shop.cs                    # Store branch model
+├── Properties/
+│   └── launchSettings.json        # Local development launch profiles
+├── Repositories/
+│   ├── IStoreRepository.cs        # Persistence contract
+│   └── PostgresStoreRepository.cs # Npgsql repository with transactions \& parameterized SQL
+├── Services/
+│   ├── IStoreService.cs           # Business logic contract
+│   └── StoreService.cs            # Validation, stock reservation, and audit logging
+├── db/
+│   └── init.sql                   # Normalized PostgreSQL DDL schema (3NF)
+├── wwwroot/
+│   ├── index.html                 # Single-page POS \& Admin interface
+│   ├── style.css                  # Responsive UI styling \& print receipt layout
+│   └── app.js                     # Frontend state management \& REST API client
+├── Dockerfile                     # Multi-stage .NET 10 container build
+├── docker-compose.yml             # Orchestration for PostgreSQL 17 + ASP.NET Core app
+├── Program.cs                     # Application entry point \& DI/middleware pipeline
+└── StoreAutomatization.csproj     # Project dependencies (Npgsql, Serilog)
 ```
 
+\---
+
+Database Schema
+The PostgreSQL schema (`db/init.sql`) follows Third Normal Form (3NF) with referential integrity and check constraints:
+`categories` — product catalog categories.
+`shops` — retail store branches.
+`customers` — registered buyers.
+`products` — warehouse items (`count >= 0`, `price >= 0`) linked to `categories`.
+`product\_infos` — 1-to-1 extended nutritional and storage details (`ON DELETE CASCADE`).
+`receipts` — receipt headers linking `customers` and `shops` with status tracking.
+`receipt\_items` — line items linking `receipts` (`ON DELETE CASCADE`) and `products` (`count > 0`).
 ---
 
-## Технологічний стек
+Getting Started
+Prerequisites
+Docker Desktop (with Docker Compose)
+(Optional for local non-Docker run) .NET 10 SDK and PostgreSQL 17
+Run with Docker Compose (Recommended)
+Clone the repository and navigate to the project root:
 
-* **Мова та платформа:** C# / .NET 10.0
-* **Бібліотеки:** `Serilog`, `Serilog.Sinks.Console`
-* **Інструменти моделювання:** UML (діаграми прецедентів, активностей, станів, послідовностей, пакетів та класів)
-
----
-
-## Запуск проєкту
-
-1. Клонуйте репозиторій та перейдіть у каталог проєкту:
-   ```bash
-   git clone <url-вашого-репозиторію>
+```bash
+   git clone https://github.com/Protsj/StoreAutomatization.git
    cd StoreAutomatization
    ```
-2. Відновіть залежності та запустіть застосунок:
-   ```bash
-   dotnet restore
-   dotnet run
+
+Build and start the containers in detached mode:
+
+```bash
+   docker compose up --build -d
    ```
 
-### Тестові облікові записи
-* **Адміністратор:** логін `admin`, пароль `admin123`
-* **Касир:** логін `cashier`, пароль `cashier123`
+Open your browser at:
 
----
+```text
+   http://localhost:8080
+   ```
 
-## Плани розвитку (Roadmap)
+Sign in using the built-in test accounts:
+Cashier: `cashier` / `cashier123`
+Administrator: `admin` / `admin123` (use the "Тестові дані" button in the warehouse tab to populate sample data).
+Stop \& Reset
+Stop containers while preserving PostgreSQL volume data:
 
-* [x] Проєктування базової логіки, моделей станів, послідовностей, пакетів та класів (Лабораторні роботи №1–8)
-* [ ] Моделювання фізичної реалізації, конфігурацій та розгортання (Лабораторна робота №9)
-* [ ] Підключення реляційної бази даних SQL (реалізація `SqlStoreRepository : IStoreRepository`)
-* [ ] Контейнеризація застосунку за допомогою Docker
-* [ ] Розробка Web UI на заміну консольному інтерфейсу
+```bash
+  docker compose down
+  ```
+
+Stop containers and wipe the database volume completely:
+
+```bash
+  docker compose down -v
+  ```
+
