@@ -81,19 +81,22 @@ public class AuthController : ControllerBase
     /////////////////////////////////////////////////////////////////////////////////
 
     /// <summary>
-    /// Returns the currently authenticated user's username and role.
+    /// Returns the active build mode flag along with the authenticated user's username and role.
     /// </summary>
     [HttpGet("me")]
-    public IActionResult Me()
+    public IActionResult Me([FromServices] IConfiguration config)
     {
+        bool isMainline = string.Equals(config["BuildMode"], "Mainline", StringComparison.OrdinalIgnoreCase);
+
         if (User.Identity?.IsAuthenticated != true)
-            return Ok(new { authenticated = false });
+            return Ok(new { authenticated = false, isMainline });
 
         return Ok(new
         {
             authenticated = true,
             username = User.Identity.Name,
-            role = User.FindFirstValue(ClaimTypes.Role)
+            role = User.FindFirstValue(ClaimTypes.Role),
+            isMainline
         });
     }
 }
@@ -443,12 +446,16 @@ public class StoreController : ControllerBase
     /////////////////////////////////////////////////////////////////////////////////
 
     /// <summary>
-    /// Seeds sample catalog and receipt data into an empty database (Admin only).
+    /// Seeds sample catalog and receipt data into an empty database (Admin only, Mainline build mode).
     /// </summary>
     [Authorize(Roles = "Admin")]
     [HttpPost("seed")]
-    public IActionResult SeedTestData()
+    public IActionResult SeedTestData([FromServices] IConfiguration config)
     {
+        bool isMainline = string.Equals(config["BuildMode"], "Mainline", StringComparison.OrdinalIgnoreCase);
+        if (!isMainline)
+            return StatusCode(403, new { message = "Завантаження тестових даних вимкнено в RC-збірці." });
+
         try
         {
             _service.SeedTestData();
