@@ -1,0 +1,4 @@
+services:
+  store-app:
+    environment:
+      BuildMode: "Mainline"

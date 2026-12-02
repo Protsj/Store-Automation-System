@@ -29,7 +29,8 @@ services:
     ports:
       - "8080:8080"
     environment:
-      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=store_db;Username=store_user;Password=store_password"
+        BuildMode: "RC"
+        ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=store_db;Username=store_user;Password=store_password"
     depends_on:
       postgres:
         condition: service_healthy
