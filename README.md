@@ -10,15 +10,29 @@ A full-stack retail store automation system featuring a Point of Sale (POS) cash
 - **Cashier (`cashier` / `cashier123`)**:
   - Browse and filter the product catalog by category, stock status, composition, or ID.
   - Inspect detailed product specifications (ingredients, calories per 100 g, storage conditions).
-  - Open multiple concurrent customer receipts bound to a specific store branch and customer.
+  - Open multiple concurrent customer receipts bound to a specific store branch (persisted via `localStorage`) and customer.
   - Scan items, adjust line quantities, process cash payments with automatic change calculation, or cancel open receipts with automatic stock restoration.
-  - Register new customers directly from the POS screen (with quick search by phone digits or name) and print/preview fiscal receipts.
+  - Register new customers directly from the POS screen (with instant search by trailing phone digits or name) and print/preview fiscal receipts.
 - **Administrator (`admin` / `admin123`)**:
   - Full CRUD management for products (including full metadata editing), categories, store branches, and registered customers.
   - Warehouse restocking, pricing updates, and bulk cleanup safeguards.
-  - On-demand test dataset seeding (`MockData`) into an empty catalog.
+  - On-demand test dataset seeding (`MockData`) into an empty catalog *(available in **Mainline** builds only)*.
   - Network-wide receipt history, revenue KPIs (total revenue, paid receipts count, average check, canceled receipts), and filtering by branch/status.
   - Live in-memory **Serilog** console viewer with `.txt` log export.
+
+---
+
+## Build Environments (Mainline vs RC)
+
+The project uses a `BuildMode` feature flag (`appsettings.json` / Docker environment variables) and separate Git branches to isolate development from release builds:
+
+| Feature / Resource | `Mainline` (Development & QA) | `RC` (Release Candidate) |
+| :--- | :--- | :--- |
+| **Git Branch** | `mainline` | `rc` |
+| **Quick-Login Buttons** | Enabled (`Cashier` / `Admin` shortcuts) | Disabled (credentials required) |
+| **Test Data Seeding (`MockData`)** | Enabled (`POST /api/seed` & UI button) | Disabled (`403 Forbidden` & hidden) |
+| **PostgreSQL Volume** | `store_pgdata_mainline` (isolated) | `store_pgdata` (isolated) |
+| **Containers** | `store-app-mainline`, `store-postgres-mainline` | `store-app`, `store-postgres` |
 
 ---
 
@@ -27,44 +41,47 @@ A full-stack retail store automation system featuring a Point of Sale (POS) cash
 ```text
 StoreAutomatization/
 ├── Controllers/
-│   └── ApiControllers.cs          # REST API & Cookie Auth endpoints (/api/auth, /api/*)
+│   └── ApiControllers.cs            # REST API & Cookie Auth endpoints (/api/auth, /api/*)
 ├── Data/
-│   └── MockData.cs                # Initial sample dataset seeder (categories, products, receipts)
+│   └── MockData.cs                  # Initial sample dataset seeder (categories, products, receipts)
 ├── Infrastructure/
 │   ├── Logging/
-│   │   ├── InMemoryLogSink.cs     # Thread-safe circular Serilog sink for the web console
-│   │   └── Logger.cs              # Serilog configuration (console & Docker JSON output)
+│   │   ├── InMemoryLogSink.cs       # Thread-safe circular Serilog sink for the web console
+│   │   └── Logger.cs                # Serilog configuration (console & Docker JSON output)
 │   └── Security/
-│       ├── SecurityManager.cs     # Credential verification helper
-│       └── UserRole.cs            # Role definitions (None, Cashier, Admin)
+│       ├── SecurityManager.cs       # Credential verification helper
+│       └── UserRole.cs              # Role definitions (None, Cashier, Admin)
 ├── Models/
-│   ├── BaseEntity.cs              # Abstract base entity with primary key ID
-│   ├── Category.cs                # Product category model
-│   ├── Customer.cs                # Registered customer model
-│   ├── Product.cs                 # Product model with stock & price
-│   ├── ProductInfo.cs             # 1-to-1 nutritional & storage metadata
-│   ├── Receipt.cs                 # Fiscal receipt aggregate with lifecycle transitions
-│   ├── ReceiptItem.cs             # Receipt line item snapshot
-│   ├── ReceiptState.cs            # Enum: Open (1), Paid (2), Canceled (3)
-│   └── Shop.cs                    # Store branch model
+│   ├── BaseEntity.cs                # Abstract base entity with primary key ID
+│   ├── Category.cs                  # Product category model
+│   ├── Customer.cs                  # Registered customer model
+│   ├── Product.cs                   # Product model with stock & price
+│   ├── ProductInfo.cs               # 1-to-1 nutritional & storage metadata
+│   ├── Receipt.cs                   # Fiscal receipt aggregate with lifecycle transitions
+│   ├── ReceiptItem.cs               # Receipt line item snapshot
+│   ├── ReceiptState.cs              # Enum: Open (1), Paid (2), Canceled (3)
+│   └── Shop.cs                      # Store branch model
 ├── Properties/
-│   └── launchSettings.json        # Local development launch profiles
+│   └── launchSettings.json          # Local development launch profiles
 ├── Repositories/
-│   ├── IStoreRepository.cs        # Persistence contract
-│   └── PostgresStoreRepository.cs # Npgsql repository with transactions & parameterized SQL
+│   ├── IStoreRepository.cs          # Persistence contract
+│   └── PostgresStoreRepository.cs   # Npgsql repository with transactions & parameterized SQL
 ├── Services/
-│   ├── IStoreService.cs           # Business logic contract
-│   └── StoreService.cs            # Validation, stock reservation, and audit logging
+│   ├── IStoreService.cs             # Business logic contract
+│   └── StoreService.cs              # Validation, stock reservation, and audit logging
 ├── db/
-│   └── init.sql                   # Normalized PostgreSQL DDL schema (3NF)
+│   └── init.sql                     # Normalized PostgreSQL DDL schema (3NF)
 ├── wwwroot/
-│   ├── index.html                 # Single-page POS & Admin interface
-│   ├── style.css                  # Responsive UI styling & print receipt layout
-│   └── app.js                     # Frontend state management & REST API client
-├── Dockerfile                     # Multi-stage .NET 10 container build
-├── docker-compose.yml             # Orchestration for PostgreSQL 17 + ASP.NET Core app
-├── Program.cs                     # Application entry point & DI/middleware pipeline
-└── StoreAutomatization.csproj     # Project dependencies (Npgsql, Serilog)
+│   ├── index.html                   # Single-page POS & Admin interface
+│   ├── style.css                    # Responsive UI styling & print receipt layout
+│   └── app.js                       # Frontend state management & REST API client
+├── appsettings.json                 # Base production/RC configuration (BuildMode: RC)
+├── appsettings.Development.json     # Local development configuration (BuildMode: Mainline)
+├── Dockerfile                       # Multi-stage .NET 10 container build
+├── docker-compose.yml               # Base orchestration for RC environment
+├── docker-compose.mainline.yml      # Compose override for Mainline testing environment
+├── Program.cs                       # Application entry point & DI/middleware pipeline
+└── StoreAutomatization.csproj       # Project dependencies (Npgsql, Serilog)
 ```
 
 ---
@@ -88,31 +105,40 @@ The PostgreSQL schema (`db/init.sql`) follows **Third Normal Form (3NF)** with r
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (with Docker Compose)
 - *(Optional for local non-Docker run)* [.NET 10 SDK](https://dotnet.microsoft.com/) and PostgreSQL 17
 
-### Run with Docker Compose (Recommended)
+### 1. Clone the Repository
+```bash
+git clone https://github.com/Protsj/StoreAutomatization.git
+cd StoreAutomatization
+```
 
-1. Clone the repository and navigate to the project root:
-   ```bash
-   git clone https://github.com/Protsj/StoreAutomatization.git
-   cd StoreAutomatization
-   ```
-2. Build and start the containers in detached mode:
-   ```bash
-   docker compose up --build -d
-   ```
-3. Open your browser at:
-   ```text
-   http://localhost:8080
-   ```
-4. Sign in using the built-in test accounts:
-   - **Cashier**: `cashier` / `cashier123`
-   - **Administrator**: `admin` / `admin123` *(use the **"Тестові дані"** button in the warehouse tab to populate sample data)*.
+### 2. Run in RC Mode (Release Candidate — Default)
+Clean production-like environment without quick-login shortcuts or test data seeding:
+```bash
+docker compose up --build -d
+```
+
+### 3. Run in Mainline Mode (Development & Testing)
+Enables quick-login buttons and on-demand `MockData` seeding using an isolated database volume:
+```bash
+docker compose -f docker-compose.yml -f docker-compose.mainline.yml up --build -d
+```
+*(Note: Since both environments bind to `http://localhost:8080`, stop the active stack in Docker Desktop or via `down` before switching modes.)*
+
+### 4. Access the Application
+Open `http://localhost:8080` in your browser and sign in:
+- **Cashier**: `cashier` / `cashier123`
+- **Administrator**: `admin` / `admin123`
 
 ### Stop & Reset
-- Stop containers while preserving PostgreSQL volume data:
+- Stop containers while preserving database volumes:
   ```bash
   docker compose down
+  # or for Mainline:
+  docker compose -f docker-compose.yml -f docker-compose.mainline.yml down
   ```
-- Stop containers and wipe the database volume completely:
+- Stop containers and wipe database volumes completely:
   ```bash
   docker compose down -v
+  # or for Mainline:
+  docker compose -f docker-compose.yml -f docker-compose.mainline.yml down -v
   ```
