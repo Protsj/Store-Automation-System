@@ -219,10 +219,15 @@ function askLogoutConfirm() {
 }
 
 /**
- * Checks existing cookie authentication state on initial page load.
+ * Checks cookie authentication state on load, toggles Mainline-only testing controls, and initializes the workspace.
  */
 async function checkSession() {
     const me = await api('/api/auth/me');
+    state.isMainline = Boolean(me.isMainline);
+
+    document.getElementById('quickLoginBox')?.classList.toggle('hidden', !state.isMainline);
+    document.getElementById('seedDataBtn')?.classList.toggle('hidden', !state.isMainline);
+
     if (me.authenticated) {
         state.user = me;
         showAuthenticatedUI();
@@ -788,11 +793,11 @@ function resetAdminFilters() {
 }
 
 /**
- * Renders the filtered and sorted warehouse inventory table for administrators.
+ * Renders the filtered and sorted warehouse inventory table and toggles the Mainline test-data button visibility.
  */
 function renderAdminProducts() {
     const seedBtn = document.getElementById('seedDataBtn');
-    if (seedBtn) seedBtn.classList.toggle('hidden', state.products.length > 0);
+    if (seedBtn) seedBtn.classList.toggle('hidden', !state.isMainline || state.products.length > 0);
 
     const q = (document.getElementById('adminSearch')?.value || '').trim().toLowerCase();
     const catId = Number(document.getElementById('adminCategoryFilter')?.value || 0);
